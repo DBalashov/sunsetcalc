@@ -1,13 +1,16 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import Button from 'primevue/button';
 import DatePicker from 'primevue/datepicker';
 import Slider from 'primevue/slider';
 import Divider from 'primevue/divider';
 import Message from 'primevue/message';
+import SelectButton from 'primevue/selectbutton';
 import {
   browserTimeZone, compassPoint, dayShift, formatDelta, formatDuration, formatOffset, formatTime, isValid,
 } from '../lib/sun';
+import { LOCALES, intlLocale, locale, t } from '../lib/i18n';
+import { isMobile } from '../lib/media';
 
 const props = defineProps({
   point: { type: Object, required: true },
@@ -22,20 +25,26 @@ const emit = defineEmits(['locate', 'now']);
 const date = defineModel('date', { type: Date, required: true });
 const minutes = defineModel('minutes', { type: Number, required: true });
 
+// на телефоне панель по умолчанию свёрнута до краткой сводки, чтобы не закрывать карту
+const collapsed = ref(isMobile.value);
+watch(isMobile, (m) => {
+  collapsed.value = m;
+});
+
 const noonTime = computed(() => props.day.noon.time);
 const offset = computed(() => formatOffset(props.tz, noonTime.value));
 const browserDiffers = computed(() => formatOffset(browserTimeZone, noonTime.value) !== offset.value);
 
 const coords = computed(() => {
   const { lat, lng } = props.point;
-  return `${Math.abs(lat).toFixed(5)}° ${lat >= 0 ? 'с.ш.' : 'ю.ш.'}, ${Math.abs(lng).toFixed(5)}° ${lng >= 0 ? 'в.д.' : 'з.д.'}`;
+  return `${Math.abs(lat).toFixed(5)}° ${lat >= 0 ? t('lat.n') : t('lat.s')}, ${Math.abs(lng).toFixed(5)}° ${lng >= 0 ? t('lng.e') : t('lng.w')}`;
 });
 
 const longDate = computed(() =>
-  date.value.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+  date.value.toLocaleDateString(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
 );
 
-function t(d) {
+function time(d) {
   return formatTime(d, props.tz);
 }
 
@@ -43,11 +52,12 @@ function t(d) {
 function local(d) {
   if (!isValid(d)) return '';
   const shift = dayShift(d, props.tz, browserTimeZone);
-  return formatTime(d, browserTimeZone) + (shift ? ` (${shift > 0 ? '+' : '−'}${Math.abs(shift)} д)` : '');
+  const suffix = shift ? ` (${shift > 0 ? '+' : '−'}${Math.abs(shift)} ${t('dayUnit')})` : '';
+  return t('yourTime', { time: formatTime(d, browserTimeZone) + suffix });
 }
 
 function range(a, b) {
-  return isValid(a) && isValid(b) ? `${t(a)} – ${t(b)}` : '—';
+  return isValid(a) && isValid(b) ? `${time(a)} – ${time(b)}` : '—';
 }
 
 function shiftDay(n) {
@@ -64,115 +74,148 @@ const timeLabel = computed(() => {
 
 const sunState = computed(() => {
   const a = props.sun.altitude;
-  if (a > 6) return 'День';
-  if (a > -0.833) return 'Золотой час';
-  if (a > -6) return 'Гражданские сумерки';
-  if (a > -12) return 'Навигационные сумерки';
-  if (a > -18) return 'Астрономические сумерки';
-  return 'Ночь';
+  if (a > 6) return t('phases.day');
+  if (a > -0.833) return t('phases.golden');
+  if (a > -6) return t('phases.civil');
+  if (a > -12) return t('phases.nautical');
+  if (a > -18) return t('phases.astro');
+  return t('phases.night');
 });
 </script>
 
 <template>
-  <aside class="panel">
+  <aside class="panel" :class="{ collapsed, mobile: isMobile }">
     <header class="head">
       <div class="logo"><i class="pi pi-sun" /></div>
-      <div>
+      <div class="head-text">
         <h1>SunSetCalc</h1>
-        <p>Кликните по карте, чтобы выбрать точку</p>
+        <p>{{ t('hint') }}</p>
       </div>
+      <SelectButton
+        v-model="locale"
+        :options="LOCALES"
+        option-label="label"
+        option-value="code"
+        :allow-empty="false"
+        size="small"
+        class="lang"
+      />
+      <Button
+        :icon="collapsed ? (isMobile ? 'pi pi-chevron-up' : 'pi pi-chevron-down') : (isMobile ? 'pi pi-chevron-down' : 'pi pi-chevron-up')"
+        text
+        rounded
+        severity="secondary"
+        :aria-label="collapsed ? t('expand') : t('collapse')"
+        @click="collapsed = !collapsed"
+      />
     </header>
 
-    <section class="location">
-      <div class="coords">
-        <i class="pi pi-map-marker" />
-        <span>{{ coords }}</span>
-      </div>
-      <div class="tz">
-        <i class="pi pi-clock" />
-        <span>{{ tz }} · {{ offset }}</span>
-      </div>
-      <Button
-        :label="hasUserLocation ? 'К моему местоположению' : 'Определить моё местоположение'"
-        icon="pi pi-compass"
-        size="small"
-        severity="secondary"
-        outlined
-        :loading="locating"
-        @click="emit('locate')"
-      />
-    </section>
+    <!-- краткая сводка в свёрнутом виде -->
+    <button v-if="collapsed" type="button" class="summary" @click="collapsed = false">
+      <template v-if="day.polar">
+        <i :class="day.polar === 'day' ? 'pi pi-sun' : 'pi pi-moon'" />
+        {{ day.polar === 'day' ? t('polarDay') : t('polarNight') }}
+      </template>
+      <template v-else>
+        <span class="chip sunrise"><i class="pi pi-arrow-up" /> {{ time(day.sunrise.time) }} · {{ day.sunrise.bearing.toFixed(0) }}°</span>
+        <span class="chip sunset"><i class="pi pi-arrow-down" /> {{ time(day.sunset.time) }} · {{ day.sunset.bearing.toFixed(0) }}°</span>
+      </template>
+      <span class="summary-date">{{ date.toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short' }) }}</span>
+    </button>
 
-    <Divider />
+    <div v-show="!collapsed" class="body">
+      <section class="location">
+        <div class="coords">
+          <i class="pi pi-map-marker" />
+          <span>{{ coords }}</span>
+        </div>
+        <div class="tz">
+          <i class="pi pi-clock" />
+          <span>{{ tz }} · {{ offset }}</span>
+        </div>
+        <Button
+          :label="hasUserLocation ? t('toMyLocation') : t('locate')"
+          icon="pi pi-compass"
+          size="small"
+          severity="secondary"
+          outlined
+          :loading="locating"
+          @click="emit('locate')"
+        />
+      </section>
 
-    <section>
-      <div class="date-row">
-        <Button icon="pi pi-chevron-left" text rounded aria-label="Предыдущий день" @click="shiftDay(-1)" />
-        <div class="date-title">{{ longDate }}</div>
-        <Button icon="pi pi-chevron-right" text rounded aria-label="Следующий день" @click="shiftDay(1)" />
-      </div>
-      <DatePicker v-model="date" inline class="calendar" />
-      <Button label="Сегодня, сейчас" icon="pi pi-calendar" size="small" text class="today" @click="emit('now')" />
-    </section>
+      <Divider />
 
-    <Divider />
+      <section>
+        <div class="date-row">
+          <Button icon="pi pi-chevron-left" text rounded :aria-label="t('prevDay')" @click="shiftDay(-1)" />
+          <div class="date-title">{{ longDate }}</div>
+          <Button icon="pi pi-chevron-right" text rounded :aria-label="t('nextDay')" @click="shiftDay(1)" />
+        </div>
+        <DatePicker v-if="isMobile" v-model="date" show-icon fluid :manual-input="false" class="calendar-input" />
+        <DatePicker v-else v-model="date" inline class="calendar" />
+        <Button :label="t('todayNow')" icon="pi pi-calendar" size="small" text class="today" @click="emit('now')" />
+      </section>
 
-    <Message v-if="day.polar === 'day'" severity="warn" icon="pi pi-sun">Полярный день — солнце не заходит</Message>
-    <Message v-else-if="day.polar === 'night'" severity="info" icon="pi pi-moon">Полярная ночь — солнце не восходит</Message>
+      <Divider />
 
-    <section v-else class="events">
-      <div class="event sunrise">
-        <div class="ev-title"><i class="pi pi-arrow-up" /> Рассвет</div>
-        <div class="ev-time">{{ t(day.sunrise?.time) }}</div>
-        <div class="ev-az">{{ day.sunrise.bearing.toFixed(1) }}° · {{ compassPoint(day.sunrise.bearing) }}</div>
-        <div v-if="browserDiffers" class="ev-local">у вас {{ local(day.sunrise.time) }}</div>
-      </div>
-      <div class="event sunset">
-        <div class="ev-title"><i class="pi pi-arrow-down" /> Закат</div>
-        <div class="ev-time">{{ t(day.sunset?.time) }}</div>
-        <div class="ev-az">{{ day.sunset.bearing.toFixed(1) }}° · {{ compassPoint(day.sunset.bearing) }}</div>
-        <div v-if="browserDiffers" class="ev-local">у вас {{ local(day.sunset.time) }}</div>
-      </div>
-    </section>
+      <Message v-if="day.polar === 'day'" severity="warn" icon="pi pi-sun">{{ t('polarDay') }}</Message>
+      <Message v-else-if="day.polar === 'night'" severity="info" icon="pi pi-moon">{{ t('polarNight') }}</Message>
 
-    <dl class="details">
-      <dt>Солнечный полдень</dt>
-      <dd>{{ t(day.noon.time) }} · высота {{ day.noon.altitude.toFixed(1) }}°</dd>
-      <dt>Продолжительность дня</dt>
-      <dd>
-        {{ formatDuration(day.dayLength) }}
-        <span class="delta" :class="{ up: day.dayLengthDelta > 0, down: day.dayLengthDelta < 0 }">{{ formatDelta(day.dayLengthDelta) }}</span>
-      </dd>
-      <dt>Золотой час утром</dt>
-      <dd>{{ range(day.sunrise?.time, day.goldenMorningEnd) }}</dd>
-      <dt>Золотой час вечером</dt>
-      <dd>{{ range(day.goldenEveningStart, day.sunset?.time) }}</dd>
-      <dt>Гражданские сумерки</dt>
-      <dd>{{ range(day.dawn, day.sunrise?.time) }}<br />{{ range(day.sunset?.time, day.dusk) }}</dd>
-    </dl>
+      <section v-else class="events">
+        <div class="event sunrise">
+          <div class="ev-title"><i class="pi pi-arrow-up" /> {{ t('sunrise') }}</div>
+          <div class="ev-time">{{ time(day.sunrise.time) }}</div>
+          <div class="ev-az">{{ day.sunrise.bearing.toFixed(1) }}° · {{ compassPoint(day.sunrise.bearing) }}</div>
+          <div v-if="browserDiffers" class="ev-local">{{ local(day.sunrise.time) }}</div>
+        </div>
+        <div class="event sunset">
+          <div class="ev-title"><i class="pi pi-arrow-down" /> {{ t('sunset') }}</div>
+          <div class="ev-time">{{ time(day.sunset.time) }}</div>
+          <div class="ev-az">{{ day.sunset.bearing.toFixed(1) }}° · {{ compassPoint(day.sunset.bearing) }}</div>
+          <div v-if="browserDiffers" class="ev-local">{{ local(day.sunset.time) }}</div>
+        </div>
+      </section>
 
-    <Divider />
+      <dl class="details">
+        <dt>{{ t('solarNoon') }}</dt>
+        <dd>{{ time(day.noon.time) }} · {{ t('altitudeShort', { deg: day.noon.altitude.toFixed(1) }) }}</dd>
+        <dt>{{ t('dayLength') }}</dt>
+        <dd>
+          {{ formatDuration(day.dayLength) }}
+          <span class="delta" :class="{ up: day.dayLengthDelta > 0, down: day.dayLengthDelta < 0 }">{{ formatDelta(day.dayLengthDelta) }}</span>
+        </dd>
+        <dt>{{ t('goldenMorning') }}</dt>
+        <dd>{{ range(day.sunrise?.time, day.goldenMorningEnd) }}</dd>
+        <dt>{{ t('goldenEvening') }}</dt>
+        <dd>{{ range(day.goldenEveningStart, day.sunset?.time) }}</dd>
+        <dt>{{ t('civilTwilight') }}</dt>
+        <dd>{{ range(day.dawn, day.sunrise?.time) }}<br />{{ range(day.sunset?.time, day.dusk) }}</dd>
+      </dl>
 
-    <section class="sun-now">
-      <div class="sun-head">
-        <span>Положение солнца в</span>
-        <b class="clock">{{ timeLabel }}</b>
-        <Button label="Сейчас" size="small" text @click="emit('now')" />
-      </div>
-      <Slider v-model="minutes" :min="0" :max="1439" :step="5" class="slider" />
-      <div class="sun-values">
-        <div><span>Азимут</span><b>{{ sun.bearing.toFixed(1) }}° {{ compassPoint(sun.bearing) }}</b></div>
-        <div><span>Высота</span><b>{{ sun.altitude.toFixed(1) }}°</b></div>
-        <div><span>Фаза</span><b>{{ sunState }}</b></div>
-      </div>
-    </section>
+      <Divider />
 
-    <footer class="legend">
-      <span><i class="dot" style="background: #f59e0b" /> рассвет</span>
-      <span><i class="dot" style="background: #e11d48" /> закат</span>
-      <span><i class="dot" style="background: #fbbf24" /> путь солнца</span>
-      <span><i class="dot" style="background: #1e293b" /> тень</span>
-    </footer>
+      <section class="sun-now">
+        <div class="sun-head">
+          <span>{{ t('sunAt') }}</span>
+          <b class="clock">{{ timeLabel }}</b>
+          <Button :label="t('now')" size="small" text @click="emit('now')" />
+        </div>
+        <Slider v-model="minutes" :min="0" :max="1439" :step="5" class="slider" />
+        <div class="sun-values">
+          <div><span>{{ t('azimuth') }}</span><b>{{ sun.bearing.toFixed(1) }}° {{ compassPoint(sun.bearing) }}</b></div>
+          <div><span>{{ t('altitude') }}</span><b>{{ sun.altitude.toFixed(1) }}°</b></div>
+          <div><span>{{ t('phase') }}</span><b>{{ sunState }}</b></div>
+        </div>
+      </section>
+
+      <footer class="legend">
+        <span><i class="dot" style="background: #f59e0b" /> {{ t('legend.sunrise') }}</span>
+        <span><i class="dot" style="background: #e11d48" /> {{ t('legend.sunset') }}</span>
+        <span><i class="dot" style="background: #fbbf24" /> {{ t('legend.path') }}</span>
+        <span><i class="dot" style="background: #1e293b" /> {{ t('legend.shadow') }}</span>
+      </footer>
+    </div>
   </aside>
 </template>
 
@@ -181,10 +224,12 @@ const sunState = computed(() => {
   position: absolute;
   top: 20px;
   left: 20px;
-  bottom: 20px;
   z-index: 1000;
+  display: flex;
+  flex-direction: column;
   width: 440px;
-  overflow-y: auto;
+  max-height: calc(100dvh - 40px);
+  box-sizing: border-box;
   padding: 24px;
   border-radius: 18px;
   background: color-mix(in srgb, var(--p-content-background) 92%, transparent);
@@ -193,9 +238,16 @@ const sunState = computed(() => {
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.22);
   cursor: default;
 }
+.body {
+  overflow-y: auto;
+  margin: 0 -24px -24px;
+  padding: 18px 24px 24px;
+}
 
-.head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.head { display: flex; align-items: center; gap: 14px; }
+.head-text { flex: 1; min-width: 0; }
 .logo {
+  flex: none;
   display: grid; place-items: center;
   width: 48px; height: 48px; border-radius: 14px;
   background: linear-gradient(135deg, #fbbf24, #e11d48);
@@ -204,6 +256,23 @@ const sunState = computed(() => {
 .logo .pi { font-size: 24px; }
 h1 { margin: 0; font-size: 22px; font-weight: 700; }
 .head p { margin: 2px 0 0; color: var(--p-text-muted-color); font-size: 13px; }
+.lang { flex: none; }
+
+.summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin-top: 14px; padding: 0;
+  border: none; background: none; color: inherit; font: inherit; font-size: 15px;
+  text-align: left; cursor: pointer;
+}
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px;
+  color: #fff; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.chip .pi { font-size: 12px; }
+.chip.sunrise { background: #d97706; }
+.chip.sunset { background: #e11d48; }
+.summary-date { margin-left: auto; color: var(--p-text-muted-color); font-size: 13px; }
 
 .location { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .coords, .tz { display: flex; gap: 8px; align-items: center; font-size: 14px; }
@@ -212,7 +281,8 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; }
 .location :deep(.p-button) { margin-top: 6px; }
 
 .date-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.date-title { font-weight: 600; font-size: 15px; text-transform: capitalize; }
+.date-title { font-weight: 600; font-size: 15px; text-align: center; }
+.date-title::first-letter { text-transform: uppercase; }
 .calendar { width: 100%; }
 .calendar :deep(.p-datepicker-panel) { width: 100%; border: none; padding: 0; background: transparent; }
 .today { margin-top: 4px; }
@@ -233,7 +303,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; }
 }
 .details dt { color: var(--p-text-muted-color); }
 .details dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
-.delta { margin-left: 6px; font-size: 12px; color: var(--p-text-muted-color); }
+.delta { margin-left: 6px; font-size: 12px; color: var(--p-text-muted-color); white-space: nowrap; }
 .delta.up { color: #16a34a; }
 .delta.down { color: #dc2626; }
 
@@ -249,4 +319,36 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 20px; font-size: 12px; color: var(--p-text-muted-color); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .dot { display: inline-block; width: 14px; height: 4px; border-radius: 2px; }
+
+/* ---------- телефон: нижняя шторка на всю ширину ---------- */
+.panel.mobile {
+  top: auto;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  width: auto;
+  max-height: 65dvh;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  border-radius: 18px;
+}
+.panel.mobile .body {
+  margin: 0 -16px -14px;
+  padding: 14px 16px 16px;
+}
+.panel.mobile .head { gap: 10px; }
+.panel.mobile .logo { width: 38px; height: 38px; border-radius: 11px; }
+.panel.mobile .logo .pi { font-size: 19px; }
+.panel.mobile h1 { font-size: 18px; }
+.panel.mobile .head p { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel.mobile .summary { margin-top: 10px; font-size: 14px; }
+.panel.mobile .coords, .panel.mobile .tz { font-size: 13px; }
+.panel.mobile .events { gap: 8px; }
+.panel.mobile .event { padding: 10px 12px; border-radius: 12px; }
+.panel.mobile .ev-time { font-size: 28px; }
+.panel.mobile .ev-az { font-size: 13px; }
+.panel.mobile .details { font-size: 13px; gap: 6px 12px; }
+.panel.mobile .sun-values { gap: 6px; }
+.panel.mobile .sun-values div { padding: 8px 10px; }
+.panel.mobile .sun-values b { font-size: 13px; }
+.panel.mobile :deep(.p-divider) { margin: 12px 0; }
 </style>

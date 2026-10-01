@@ -1,5 +1,6 @@
 import * as SunCalc from 'suncalc';
 import tzLookup from 'tz-lookup';
+import { intlLocale, t } from './i18n';
 
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
@@ -66,11 +67,13 @@ export function minutesOfDay(date, tz) {
 const timeFormatters = new Map();
 export function formatTime(date, tz, withSeconds = false) {
   if (!isValid(date)) return '—';
-  const key = tz + withSeconds;
+  const lang = intlLocale();
+  const key = `${lang}|${tz}|${withSeconds}`;
   let f = timeFormatters.get(key);
   if (!f) {
-    f = new Intl.DateTimeFormat('ru-RU', {
+    f = new Intl.DateTimeFormat(lang, {
       timeZone: tz,
+      hourCycle: 'h23',
       hour: '2-digit', minute: '2-digit',
       ...(withSeconds ? { second: '2-digit' } : {}),
     });
@@ -99,26 +102,26 @@ export function formatDuration(ms) {
   const total = Math.round(ms / MIN);
   const h = Math.floor(total / 60);
   const m = total % 60;
-  return `${h} ч ${String(m).padStart(2, '0')} мин`;
+  return `${h} ${t('units.h')} ${String(m).padStart(2, '0')} ${t('units.min')}`;
 }
 
 export function formatDelta(ms) {
   const sec = Math.round(ms / 1000);
-  if (sec === 0) return '±0 с';
+  const u = t('units');
+  if (sec === 0) return `±0 ${u.s}`;
   const sign = sec > 0 ? '+' : '−';
   const abs = Math.abs(sec);
   const m = Math.floor(abs / 60);
   const s = abs % 60;
-  return `${sign}${m ? m + ' мин ' : ''}${s} с`;
+  return `${sign}${m ? `${m} ${u.min} ` : ''}${s} ${u.s}`;
 }
 
 export function isValid(date) {
   return date instanceof Date && !Number.isNaN(date.getTime());
 }
 
-const COMPASS = ['С', 'ССВ', 'СВ', 'ВСВ', 'В', 'ВЮВ', 'ЮВ', 'ЮЮВ', 'Ю', 'ЮЮЗ', 'ЮЗ', 'ЗЮЗ', 'З', 'ЗСЗ', 'СЗ', 'ССЗ'];
 export function compassPoint(bearing) {
-  return COMPASS[Math.round(bearing / 22.5) % 16];
+  return t('compass')[Math.round(bearing / 22.5) % 16];
 }
 
 export function sunPosition(date, lat, lng) {

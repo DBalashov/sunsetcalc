@@ -2,6 +2,8 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import L from 'leaflet';
 import { formatTime, minutesOfDay } from '../lib/sun';
+import { locale, t } from '../lib/i18n';
+import { isMobile } from '../lib/media';
 
 const props = defineProps({
   point: { type: Object, required: true }, // { lat, lng }
@@ -55,8 +57,8 @@ onBeforeUnmount(() => {
   map = null;
 });
 
-watch(() => [props.point, props.day, props.sun, props.tz], draw);
-watch(() => props.userLocation, drawUser);
+watch(() => [props.point, props.day, props.sun, props.tz, locale.value, isMobile.value], draw);
+watch(() => [props.userLocation, locale.value], drawUser);
 
 function flyTo(lat, lng, zoom) {
   map?.flyTo([lat, lng], zoom ?? Math.max(map.getZoom(), 13), { duration: 1.2 });
@@ -66,7 +68,7 @@ defineExpose({ flyTo });
 /** Радиус диаграммы в пикселях — от размера окна карты. */
 function radius() {
   const size = map.getSize();
-  return Math.min(size.x, size.y) * 0.28;
+  return Math.min(size.x, size.y) * (isMobile.value ? 0.26 : 0.28);
 }
 
 /** Точка на экране в направлении bearing (градусы от севера) на расстоянии r пикселей. */
@@ -112,7 +114,8 @@ function draw() {
   }
 
   // стороны света
-  for (const [name, bearing] of [['С', 0], ['В', 90], ['Ю', 180], ['З', 270]]) {
+  for (const [i, name] of t('cardinal').entries()) {
+    const bearing = i * 90;
     L.polyline([polar(center, bearing, R * 0.94), polar(center, bearing, R * 1.04)], {
       color: COLORS.horizon, weight: 2, opacity: 0.6, interactive: false,
     }).addTo(overlay);
@@ -132,12 +135,13 @@ function draw() {
         if (minutesOfDay(new Date(p.t), props.tz) % 60 !== 0) continue;
         const ll = skyPoint(center, R, p.bearing, p.altitude);
         L.circleMarker(ll, { radius: 3, color: '#92400e', weight: 1, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(overlay);
-        label(ll, formatTime(new Date(p.t), props.tz).slice(0, 2), 'hour').addTo(overlay);
+        // у самого горизонта подписи налезают на лучи рассвета/заката
+        if (p.altitude > 4) label(ll, formatTime(new Date(p.t), props.tz).slice(0, 2), 'hour').addTo(overlay);
       }
     }
 
-    if (day.sunrise) drawRay(center, R, day.sunrise, 'sunrise', 'Рассвет', COLORS.sunrise);
-    if (day.sunset) drawRay(center, R, day.sunset, 'sunset', 'Закат', COLORS.sunset);
+    if (day.sunrise) drawRay(center, R, day.sunrise, 'sunrise', t('sunrise'), COLORS.sunrise);
+    if (day.sunset) drawRay(center, R, day.sunset, 'sunset', t('sunset'), COLORS.sunset);
   }
 
   // солнце в выбранный момент
@@ -163,14 +167,15 @@ function draw() {
 
 function drawRay(center, R, ev, cls, title, color) {
   const from = map.layerPointToLatLng(center);
-  const to = polar(center, ev.bearing, R * 1.3);
+  const reach = isMobile.value ? 1.22 : 1.3;
+  const to = polar(center, ev.bearing, R * reach);
   L.polyline([from, to], { color: '#fff', weight: 8, opacity: 0.7, interactive: false }).addTo(overlay);
   L.polyline([from, to], { color, weight: 4.5, opacity: 1, interactive: false }).addTo(overlay);
   L.circleMarker(polar(center, ev.bearing, R), {
     radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1, interactive: false,
   }).addTo(overlay);
   label(
-    polar(center, ev.bearing, R * 1.3),
+    polar(center, ev.bearing, R * reach),
     `<span class="t">${title}</span><b>${formatTime(ev.time, props.tz)}</b><span class="a">${ev.bearing.toFixed(1)}°</span>`,
     cls,
   ).addTo(overlay);
@@ -185,7 +190,7 @@ function drawUser() {
     L.circle([u.lat, u.lng], { radius: u.accuracy, color: '#3b82f6', weight: 1, fillOpacity: 0.08, interactive: false }).addTo(userLayer);
   }
   L.circleMarker([u.lat, u.lng], { radius: 6, color: '#fff', weight: 2, fillColor: '#3b82f6', fillOpacity: 1 })
-    .bindTooltip('Вы здесь')
+    .bindTooltip(t('youAreHere'))
     .addTo(userLayer);
 }
 </script>
@@ -252,5 +257,29 @@ function drawUser() {
 /* приглушаем подложку, чтобы диаграмма солнца читалась лучше */
 .sun-map .leaflet-tile-pane {
   filter: saturate(0.55) brightness(1.03);
+}
+</style>
+
+<style>
+@media (max-width: 768px) {
+  /* нижний угол занят шторкой панели — переносим контролы наверх */
+  .sun-map .leaflet-bottom.leaflet-right {
+    top: 0;
+    bottom: auto;
+  }
+  .sun-map .leaflet-control-scale {
+    display: none;
+  }
+  .map-label.sunrise,
+  .map-label.sunset {
+    gap: 6px;
+    padding: 4px 9px;
+    font-size: 13px;
+  }
+  .map-label .t { display: none; }
+  .map-label b { font-size: 15px; }
+  .map-label .a { font-size: 12px; }
+  .map-label.cardinal { font-size: 13px; }
+  .map-label.hour { font-size: 10px; }
 }
 </style>

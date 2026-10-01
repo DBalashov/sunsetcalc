@@ -1,14 +1,21 @@
 <script setup>
-import { computed, onMounted, ref, shallowRef } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import { usePrimeVue } from 'primevue/config';
 import Toast from 'primevue/toast';
 import { useToast } from 'primevue/usetoast';
 import SunMap from './components/SunMap.vue';
 import SidePanel from './components/SidePanel.vue';
+import { locale, primeLocales, t } from './lib/i18n';
+import { isMobile } from './lib/media';
 import { computeDay, minutesOfDay, sunPosition, timeZoneAt, todayIn, zonedToDate } from './lib/sun';
 
 const FALLBACK = { lat: 55.7558, lng: 37.6173 }; // Москва — если геолокация недоступна
 
 const toast = useToast();
+const primevue = usePrimeVue();
+watch(locale, (l) => {
+  primevue.config.locale = primeLocales[l];
+});
 const mapRef = ref(null);
 
 const point = shallowRef({ ...FALLBACK });
@@ -40,14 +47,14 @@ function setPoint(latlng) {
 }
 
 function goNow() {
-  const t = todayIn(tz.value);
-  date.value = new Date(t.y, t.m, t.d);
+  const today = todayIn(tz.value);
+  date.value = new Date(today.y, today.m, today.d);
   minutes.value = minutesOfDay(new Date(), tz.value);
 }
 
 function locate() {
   if (!('geolocation' in navigator)) {
-    toast.add({ severity: 'warn', summary: 'Геолокация недоступна', detail: 'Браузер не поддерживает определение местоположения', life: 5000 });
+    toast.add({ severity: 'warn', summary: t('geo.unsupported'), detail: t('geo.unsupportedDetail'), life: 5000 });
     return;
   }
   locating.value = true;
@@ -63,8 +70,8 @@ function locate() {
       locating.value = false;
       toast.add({
         severity: 'warn',
-        summary: 'Не удалось определить местоположение',
-        detail: err.code === err.PERMISSION_DENIED ? 'Доступ к геолокации запрещён. Выберите точку на карте.' : err.message,
+        summary: t('geo.failed'),
+        detail: err.code === err.PERMISSION_DENIED ? t('geo.denied') : err.message,
         life: 6000,
       });
     },
@@ -76,7 +83,7 @@ onMounted(locate);
 </script>
 
 <template>
-  <Toast position="top-right" />
+  <Toast :position="isMobile ? 'top-center' : 'top-right'" />
   <SunMap ref="mapRef" :point="point" :day="result" :sun="sun" :tz="tz" :user-location="userLocation" @pick="setPoint" />
   <SidePanel
     v-model:date="date"
