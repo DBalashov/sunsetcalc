@@ -47,6 +47,16 @@ const messages = {
     expand: 'Развернуть панель',
     collapse: 'Свернуть панель',
     youAreHere: 'Вы здесь',
+    install: {
+      button: 'Установить приложение',
+      iosTitle: 'Установка на iPhone / iPad',
+      iosIntro: 'Добавьте SunSetCalc на экран «Домой» — он будет открываться как отдельное приложение:',
+      iosStep1: 'Нажмите кнопку «Поделиться» в панели Safari',
+      iosStep2: 'Выберите «На экран „Домой“»',
+      iosStep3: 'Нажмите «Добавить»',
+      iosNote: 'В iOS ниже 16.4 установка доступна только из Safari.',
+      ok: 'Понятно',
+    },
     geo: {
       unsupported: 'Геолокация недоступна',
       unsupportedDetail: 'Браузер не поддерживает определение местоположения',
@@ -96,6 +106,16 @@ const messages = {
     expand: 'Expand panel',
     collapse: 'Collapse panel',
     youAreHere: 'You are here',
+    install: {
+      button: 'Install app',
+      iosTitle: 'Install on iPhone / iPad',
+      iosIntro: 'Add SunSetCalc to your Home Screen to open it as a standalone app:',
+      iosStep1: 'Tap the Share button in the Safari toolbar',
+      iosStep2: 'Choose “Add to Home Screen”',
+      iosStep3: 'Tap “Add”',
+      iosNote: 'On iOS older than 16.4 installation works only from Safari.',
+      ok: 'Got it',
+    },
     geo: {
       unsupported: 'Geolocation unavailable',
       unsupportedDetail: 'Your browser does not support geolocation',

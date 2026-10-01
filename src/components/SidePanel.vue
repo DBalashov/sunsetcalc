@@ -6,11 +6,13 @@ import Slider from 'primevue/slider';
 import Divider from 'primevue/divider';
 import Message from 'primevue/message';
 import SelectButton from 'primevue/selectbutton';
+import Dialog from 'primevue/dialog';
 import {
   browserTimeZone, compassPoint, dayShift, formatDelta, formatDuration, formatOffset, formatTime, isValid,
 } from '../lib/sun';
 import { LOCALES, intlLocale, locale, t } from '../lib/i18n';
 import { isMobile } from '../lib/media';
+import { canInstall, promptInstall } from '../lib/install';
 
 const props = defineProps({
   point: { type: Object, required: true },
@@ -30,6 +32,11 @@ const collapsed = ref(isMobile.value);
 watch(isMobile, (m) => {
   collapsed.value = m;
 });
+
+const iosHelp = ref(false);
+async function install() {
+  if (!(await promptInstall())) iosHelp.value = true;
+}
 
 const noonTime = computed(() => props.day.noon.time);
 const offset = computed(() => formatOffset(props.tz, noonTime.value));
@@ -99,6 +106,15 @@ const sunState = computed(() => {
         :allow-empty="false"
         size="small"
         class="lang"
+      />
+      <Button
+        v-if="canInstall"
+        v-tooltip.bottom="t('install.button')"
+        icon="pi pi-download"
+        text
+        rounded
+        :aria-label="t('install.button')"
+        @click="install"
       />
       <Button
         :icon="collapsed ? (isMobile ? 'pi pi-chevron-up' : 'pi pi-chevron-down') : (isMobile ? 'pi pi-chevron-down' : 'pi pi-chevron-up')"
@@ -217,18 +233,31 @@ const sunState = computed(() => {
       </footer>
     </div>
   </aside>
+
+  <Dialog v-model:visible="iosHelp" modal :header="t('install.iosTitle')" :style="{ width: '26rem', maxWidth: 'calc(100vw - 32px)' }">
+    <p class="ios-intro">{{ t('install.iosIntro') }}</p>
+    <ol class="ios-steps">
+      <li><i class="pi pi-upload" /> {{ t('install.iosStep1') }}</li>
+      <li><i class="pi pi-plus-circle" /> {{ t('install.iosStep2') }}</li>
+      <li><i class="pi pi-check" /> {{ t('install.iosStep3') }}</li>
+    </ol>
+    <p class="ios-note">{{ t('install.iosNote') }}</p>
+    <template #footer>
+      <Button :label="t('install.ok')" @click="iosHelp = false" />
+    </template>
+  </Dialog>
 </template>
 
 <style scoped>
 .panel {
   position: absolute;
-  top: 20px;
-  left: 20px;
+  top: calc(20px + env(safe-area-inset-top));
+  left: calc(20px + env(safe-area-inset-left));
   z-index: 1000;
   display: flex;
   flex-direction: column;
   width: 440px;
-  max-height: calc(100dvh - 40px);
+  max-height: calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   box-sizing: border-box;
   padding: 24px;
   border-radius: 18px;
@@ -320,11 +349,16 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .dot { display: inline-block; width: 14px; height: 4px; border-radius: 2px; }
 
+.ios-intro { margin: 0 0 12px; }
+.ios-steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; }
+.ios-steps .pi { margin: 0 4px; color: var(--p-primary-color); }
+.ios-note { margin: 14px 0 0; font-size: 13px; color: var(--p-text-muted-color); }
+
 /* ---------- телефон: нижняя шторка на всю ширину ---------- */
 .panel.mobile {
   top: auto;
-  left: 8px;
-  right: 8px;
+  left: calc(8px + env(safe-area-inset-left));
+  right: calc(8px + env(safe-area-inset-right));
   bottom: 8px;
   width: auto;
   max-height: 65dvh;

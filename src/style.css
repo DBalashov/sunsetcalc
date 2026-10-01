@@ -14,3 +14,15 @@ body {
 #app {
   position: relative;
 }
+
+/* установленное приложение на iOS рисуется под статус-баром — отступаем от вырезов экрана */
+.leaflet-top {
+  margin-top: env(safe-area-inset-top);
+}
+.leaflet-right {
+  margin-right: env(safe-area-inset-right);
+}
+.p-toast-top-center,
+.p-toast-top-right {
+  margin-top: env(safe-area-inset-top);
+}
