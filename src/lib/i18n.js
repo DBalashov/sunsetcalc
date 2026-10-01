@@ -47,6 +47,16 @@ const messages = {
     expand: 'Развернуть панель',
     collapse: 'Свернуть панель',
     youAreHere: 'Вы здесь',
+    compassUi: {
+      on: 'Включить компас',
+      off: 'Выключить компас',
+      waiting: 'Ждём данные компаса…',
+      ahead: 'прямо',
+      unavailable: 'Компас недоступен',
+      unavailableDetail: 'Устройство не передаёт направление: нет магнитометра или страница открыта не по HTTPS.',
+      denied: 'Нет доступа к датчикам',
+      deniedDetail: 'Разрешите доступ к движению и ориентации в настройках браузера.',
+    },
     install: {
       button: 'Установить приложение',
       iosTitle: 'Установка на iPhone / iPad',
@@ -106,6 +116,16 @@ const messages = {
     expand: 'Expand panel',
     collapse: 'Collapse panel',
     youAreHere: 'You are here',
+    compassUi: {
+      on: 'Turn compass on',
+      off: 'Turn compass off',
+      waiting: 'Waiting for compass…',
+      ahead: 'ahead',
+      unavailable: 'Compass unavailable',
+      unavailableDetail: 'The device does not report heading: no magnetometer or the page is not served over HTTPS.',
+      denied: 'No access to sensors',
+      deniedDetail: 'Allow motion & orientation access in your browser settings.',
+    },
     install: {
       button: 'Install app',
       iosTitle: 'Install on iPhone / iPad',

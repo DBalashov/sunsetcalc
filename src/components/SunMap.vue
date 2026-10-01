@@ -11,6 +11,7 @@ const props = defineProps({
   sun: { type: Object, default: null }, // { bearing, altitude, time } для выбранного момента
   tz: { type: String, required: true },
   userLocation: { type: Object, default: null },
+  heading: { type: Number, default: null }, // курс телефона (компас), градусы
 });
 const emit = defineEmits(['pick']);
 
@@ -18,6 +19,7 @@ const el = ref(null);
 let map = null;
 let overlay = null;
 let userLayer = null;
+let headingMarker = null;
 
 const COLORS = {
   sunrise: '#f59e0b',
@@ -50,6 +52,7 @@ onMounted(() => {
 
   draw();
   drawUser();
+  updateHeading();
 });
 
 onBeforeUnmount(() => {
@@ -59,6 +62,33 @@ onBeforeUnmount(() => {
 
 watch(() => [props.point, props.day, props.sun, props.tz, locale.value, isMobile.value], draw);
 watch(() => [props.userLocation, locale.value], drawUser);
+watch(() => [props.heading, props.userLocation, props.point], updateHeading);
+
+/**
+ * Конус направления телефона — у синей точки пользователя, иначе у выбранной точки.
+ * Маркер создаётся один раз, дальше меняется только CSS-поворот.
+ */
+function updateHeading() {
+  if (!map) return;
+  if (props.heading === null) {
+    headingMarker?.remove();
+    headingMarker = null;
+    return;
+  }
+  const at = props.userLocation ?? props.point;
+  if (!headingMarker) {
+    headingMarker = L.marker([at.lat, at.lng], {
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 1000,
+      icon: L.divIcon({ className: 'map-label-anchor', iconSize: [0, 0], html: '<div class="heading-cone"></div>' }),
+    }).addTo(map);
+  } else {
+    headingMarker.setLatLng([at.lat, at.lng]);
+  }
+  const cone = headingMarker.getElement()?.querySelector('.heading-cone');
+  if (cone) cone.style.transform = `translate(-50%, -100%) rotate(${props.heading}deg)`;
+}
 
 function flyTo(lat, lng, zoom) {
   map?.flyTo([lat, lng], zoom ?? Math.max(map.getZoom(), 13), { duration: 1.2 });
@@ -261,6 +291,18 @@ function drawUser() {
 </style>
 
 <style>
+.heading-cone {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 150px;
+  height: 120px;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 100%, rgb(37 99 235 / 0.75), rgb(37 99 235 / 0.25) 55%, rgb(37 99 235 / 0) 72%);
+  clip-path: polygon(50% 100%, 0 0, 100% 0);
+}
+
 @media (max-width: 768px) {
   /* нижний угол занят шторкой панели — переносим контролы наверх */
   .sun-map .leaflet-bottom.leaflet-right {

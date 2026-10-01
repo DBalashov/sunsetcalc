@@ -5,6 +5,8 @@ import Toast from 'primevue/toast';
 import { useToast } from 'primevue/usetoast';
 import SunMap from './components/SunMap.vue';
 import SidePanel from './components/SidePanel.vue';
+import CompassControl from './components/CompassControl.vue';
+import { heading } from './lib/compass';
 import { locale, primeLocales, t } from './lib/i18n';
 import { isMobile } from './lib/media';
 import { computeDay, minutesOfDay, sunPosition, timeZoneAt, todayIn, zonedToDate } from './lib/sun';
@@ -84,7 +86,8 @@ onMounted(locate);
 
 <template>
   <Toast :position="isMobile ? 'top-center' : 'top-right'" />
-  <SunMap ref="mapRef" :point="point" :day="result" :sun="sun" :tz="tz" :user-location="userLocation" @pick="setPoint" />
+  <SunMap ref="mapRef" :point="point" :day="result" :sun="sun" :tz="tz" :user-location="userLocation" :heading="heading" @pick="setPoint" />
+  <CompassControl :day="result" />
   <SidePanel
     v-model:date="date"
     v-model:minutes="minutes"
