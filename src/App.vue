@@ -11,7 +11,7 @@ import { locale, primeLocales, t } from './lib/i18n';
 import { isMobile } from './lib/media';
 import { computeDay, minutesOfDay, sunPosition, timeZoneAt, todayIn, zonedToDate } from './lib/sun';
 
-const FALLBACK = { lat: 55.7558, lng: 37.6173 }; // Москва — если геолокация недоступна
+const FALLBACK = { lat: 41.9028, lng: 12.4964 }; // Рим — если геолокация недоступна
 
 const toast = useToast();
 const primevue = usePrimeVue();
