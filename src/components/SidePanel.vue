@@ -95,7 +95,7 @@ const sunState = computed(() => {
     <header class="head">
       <div class="logo"><i class="pi pi-sun" /></div>
       <div class="head-text">
-        <h1>SunSetCalc</h1>
+        <h1>SunsetCalc</h1>
         <p>{{ t('hint') }}</p>
       </div>
       <SelectButton

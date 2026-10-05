@@ -11,8 +11,8 @@ export default defineConfig({
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'logo.svg'],
       manifest: {
         id: '/',
-        name: 'SunSetCalc — sunrise & sunset on the map',
-        short_name: 'SunSetCalc',
+        name: 'SunsetCalc — sunrise & sunset on the map',
+        short_name: 'SunsetCalc',
         description: 'Sunrise and sunset times and directions for any point on the map',
         lang: 'ru',
         start_url: '/',

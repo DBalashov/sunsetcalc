@@ -9,7 +9,7 @@ export const LOCALES = [
 
 const messages = {
   ru: {
-    title: 'SunSetCalc — закат и рассвет на карте',
+    title: 'SunsetCalc — закат и рассвет на карте',
     hint: 'Кликните по карте, чтобы выбрать точку',
     lat: { n: 'с.ш.', s: 'ю.ш.' },
     lng: { e: 'в.д.', w: 'з.д.' },
@@ -60,7 +60,7 @@ const messages = {
     install: {
       button: 'Установить приложение',
       iosTitle: 'Установка на iPhone / iPad',
-      iosIntro: 'Добавьте SunSetCalc на экран «Домой» — он будет открываться как отдельное приложение:',
+      iosIntro: 'Добавьте SunsetCalc на экран «Домой» — он будет открываться как отдельное приложение:',
       iosStep1: 'Нажмите кнопку «Поделиться» в панели Safari',
       iosStep2: 'Выберите «На экран „Домой“»',
       iosStep3: 'Нажмите «Добавить»',
@@ -78,7 +78,7 @@ const messages = {
     compass: ['С', 'ССВ', 'СВ', 'ВСВ', 'В', 'ВЮВ', 'ЮВ', 'ЮЮВ', 'Ю', 'ЮЮЗ', 'ЮЗ', 'ЗЮЗ', 'З', 'ЗСЗ', 'СЗ', 'ССЗ'],
   },
   en: {
-    title: 'SunSetCalc — sunrise & sunset on the map',
+    title: 'SunsetCalc — sunrise & sunset on the map',
     hint: 'Click on the map to pick a location',
     lat: { n: 'N', s: 'S' },
     lng: { e: 'E', w: 'W' },
@@ -129,7 +129,7 @@ const messages = {
     install: {
       button: 'Install app',
       iosTitle: 'Install on iPhone / iPad',
-      iosIntro: 'Add SunSetCalc to your Home Screen to open it as a standalone app:',
+      iosIntro: 'Add SunsetCalc to your Home Screen to open it as a standalone app:',
       iosStep1: 'Tap the Share button in the Safari toolbar',
       iosStep2: 'Choose “Add to Home Screen”',
       iosStep3: 'Tap “Add”',
